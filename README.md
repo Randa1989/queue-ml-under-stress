@@ -1,11 +1,16 @@
-# Does queueing theory help machine learning under stress?
+# Do we need complex hybrids to predict waiting times under unseen load?
 
 Waiting-time prediction in a call center when models are trained on normal load only and tested on heavier load.
 
 **Status:** work in progress. Results are preliminary.
 
 ## Summary
-Adding queueing theory (Erlang-A) to XGBoost made **no difference at normal load**. At very high load it **helped in some periods and not in others**. It was often slightly worse at intermediate (high) load.
+Models were trained on normal load and tested on heavier load.
+
+- At **normal load**, XGBoost was more accurate than the linear models.
+- At **very high load**, linear regression without Erlang-A had lower error than XGBoost in all three time splits.
+- Adding the **Erlang-A** estimate to the linear models changed the error by about 1 second or less.
+- An XGBoost + Erlang-A hybrid improved on XGBoost in one period, but never clearly beat the best linear model.
 
 ## Data
 "Anonymous Bank" call-center data, Israel, 1999 (I. Guedj and A. Mandelbaum, Technion SEE Laboratory): https://seelab.net.technion.ac.il/data/
@@ -45,12 +50,27 @@ Each month was tested after training on all earlier months. The hybrid was clear
 
 This pattern was noticed after seeing the results. It is a hypothesis, not a deployment rule.
 
+## Linear models versus XGBoost at very high load
+Linear regression with all features, **without** Erlang-A (MAE, seconds).
+
+| Split | Linear | XGBoost | Difference | 95% interval |
+|---|---|---|---|---|
+| Train 1-9, test 10-12 | 112.8 | 151.0 | -38.2 | -47.0 to -27.5 |
+| Train 1-3, test 4-6 | 118.0 | 137.1 | -19.2 | -35.0 to -1.6 |
+| Train 1-6, test 7-9 | 103.9 | 112.3 | -8.4 | -14.3 to -1.8 |
+
+With queue-state features only, the differences were -37.4, -17.7 and -5.1; the last interval includes zero.
+
+At high (intermediate) load the comparison was mixed: the linear model was better in one split, similar in one and worse in one.
+
+The linear and ablation analyses were added after seeing the hybrid results, and reuse the same test periods.
+
 ## Limitations
 - One small call center, data from 1999.
 - Agent numbers are estimated from who served in the last 30 minutes.
 - Abandoned callers are not included in the error measures, which may bias results.
 - Erlang-A ignores priorities and skills.
-- No comparison yet with simpler models that can extrapolate, such as linear regression.
+- Linear inputs already describe the queue state (queue length, agents, last wait), so these results do not say queueing information is useless.
 
 ## Run
     pip install -r requirements.txt
@@ -59,5 +79,7 @@ This pattern was noticed after seeing the results. It is a hypothesis, not a dep
     python src/train.py
     python src/robust.py
     python src/monthly.py
+    python src/linear.py
+    python src/ablation.py
 
 Put the monthly data files in `data/raw/` first. Saved outputs are in `results/`.
